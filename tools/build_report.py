@@ -24,6 +24,9 @@ TZ = ZoneInfo("Asia/Jerusalem")
 TOPICS = {"ana": "אנלוגיות", "sen": "השלמת משפטים", "num": "סדרות מספרים",
           "log": "היגיון", "math": "בעיות בחשבון", "shp": "צורות ודפוסים"}
 MODES = {"learn": "לימוד", "free": "תרגול חופשי", "timed": "תרגול עם זמן"}
+LEVEL_NAMES = {"auto": "מותאם", "1": "קל", "2": "בינוני", "3": "קשה"}
+# תרגולים שנשלחו לפני מצב הבדיקה (בדיקות של אבא) נחשבים בדיקה ולא נספרים לאיתן
+TESTS_BEFORE = datetime(2026, 11, 29, 20, 40, tzinfo=timezone.utc)
 
 
 def load_questions(path):
@@ -34,7 +37,8 @@ def load_questions(path):
 
 
 def load_sessions(csv_path):
-    rows = []
+    """מחזיר (תרגולים של איתן, בדיקות). בדיקות שלפני סימן מחיקה לא נכללות."""
+    rows, tests = [], []
     with open(csv_path, newline="", encoding="utf-8-sig") as f:
         r = csv.reader(f)
         next(r, None)
@@ -45,16 +49,23 @@ def load_sessions(csv_path):
                 rec = json.loads(line[1])
             except Exception:
                 continue
-            if not isinstance(rec, dict) or rec.get("test") or "qs" not in rec:
+            if not isinstance(rec, dict) or "qs" not in rec:
                 continue
             try:
                 when = datetime.fromisoformat(rec["d"].replace("Z", "+00:00")).astimezone(TZ)
             except Exception:
                 continue
             rec["_when"] = when
-            rows.append(rec)
+            if rec.get("test") or when < TESTS_BEFORE:
+                tests.append(rec)
+            else:
+                rows.append(rec)
     rows.sort(key=lambda x: x["_when"])
-    return rows
+    tests.sort(key=lambda x: x["_when"])
+    # סימן מחיקה: מציגים רק בדיקות שנעשו אחרי המחיקה האחרונה
+    last_clear = max((i for i, t in enumerate(tests) if t.get("clear")), default=-1)
+    tests = [t for t in tests[last_clear + 1:] if not t.get("clear")]
+    return rows, tests
 
 
 def pct(ok, n):
@@ -64,7 +75,7 @@ def pct(ok, n):
 def main(csv_path, q_path, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     qtext = load_questions(q_path)
-    sessions = load_sessions(csv_path)
+    sessions, tests = load_sessions(csv_path)
     now = datetime.now(TZ)
     today = now.date()
     with open(os.path.abspath(__file__), encoding="utf-8") as f:
@@ -156,14 +167,19 @@ def main(csv_path, q_path, out_dir):
                   "attempts": v["attempts"], "wrong": v["wrong"]} for q, v in hard]
 
     # תרגולים
-    sess_rows = [{
-        "when": s["_when"].strftime("%Y-%m-%d %H:%M"),
-        "mode": MODES.get(s.get("mode"), s.get("mode")),
-        "questions": s.get("n", len(s["qs"])),
-        "correct": s.get("right", sum(1 for it in s["qs"] if it[2])),
-        "pct": s.get("pct"),
-        "avg_sec": s.get("avg"),
-    } for s in reversed(sessions)]
+    def sess_row(s):
+        return {
+            "when": s["_when"].strftime("%Y-%m-%d %H:%M"),
+            "mode": MODES.get(s.get("mode"), s.get("mode")),
+            "level": LEVEL_NAMES.get(str(s.get("level")), "—"),
+            "questions": s.get("n", len(s["qs"])),
+            "correct": s.get("right", sum(1 for it in s["qs"] if it[2])),
+            "pct": s.get("pct"),
+            "avg_sec": s.get("avg"),
+        }
+    sess_rows = [sess_row(s) for s in reversed(sessions)]
+    test_rows = [sess_row(s) for s in reversed(tests)]
+    summary["tests_count"] = len(tests)
 
     def dump(name, rows):
         with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
@@ -174,6 +190,7 @@ def main(csv_path, q_path, out_dir):
     dump("topics.json", topic_rows)
     dump("hard.json", hard_rows)
     dump("sessions.json", sess_rows)
+    dump("tests.json", test_rows)
 
     # סיכום להתראה
     today_s = [s for s in sessions if s["_when"].date() == today]

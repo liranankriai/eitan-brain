@@ -119,16 +119,26 @@
   .lvl{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;margin-inline-start:6px;vertical-align:middle}
   .lvl1{background:#e6fcf5;color:#0b8a63} .lvl2{background:#fff4e0;color:#b25e00} .lvl3{background:#ffe8ec;color:#c2255c}
   .lvlnow{font-size:12px;color:var(--muted);margin-top:6px}
+  .testbar{position:sticky;top:0;z-index:20;background:#ffd43b;color:#5c3c00;text-align:center;font-weight:700;font-size:14px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}
+  .hero{position:relative}
+  .lock{position:absolute;top:calc(12px + env(safe-area-inset-top));inset-inline-start:12px;background:rgba(255,255,255,.18);color:#fff;border-radius:12px;width:38px;height:38px;font-size:16px;opacity:.75}
+  .modal{position:fixed;inset:0;background:rgba(20,10,60,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+  .sheet{background:#fff;width:100%;max-width:540px;border-radius:24px 24px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom))}
+  .sheet h2{margin:0 0 6px;font-size:20px}
+  .sheet input{width:100%;font-size:22px;letter-spacing:6px;text-align:center;padding:14px;border-radius:14px;border:2px solid var(--line);margin-top:10px;font-family:inherit}
+  .err{color:var(--bad);font-weight:700;margin-top:8px;text-align:center}
   .hidden{display:none!important}
   .pop{animation:pop .25s ease}
   @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
+<div id="testBar" class="testbar hidden">🧪 מצב בדיקה · התוצאות לא נספרות לאיתן</div>
 
 <!-- מסך הבית -->
 <section id="home">
   <div class="hero">
+    <button class="lock" id="lockBtn" aria-label="מצב בדיקה להורים">🔒</button>
     <h1>🧠 המוח של איתן</h1>
     <p>תרגול לקראת מבחן המחוננים</p>
   </div>
@@ -215,6 +225,26 @@
   </div>
 </section>
 
+<!-- חלון מצב בדיקה (להורים) -->
+<div id="testModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div id="tmLogin">
+      <h2>🔒 מצב בדיקה להורים</h2>
+      <p class="hint">במצב בדיקה התוצאות נשמרות בנפרד, ולא נספרות בהתקדמות של איתן.</p>
+      <input id="tmCode" type="password" inputmode="numeric" autocomplete="off" placeholder="הקלידו קוד" maxlength="12">
+      <div id="tmErr" class="err hidden">הקוד לא נכון</div>
+      <div class="row" style="margin-top:12px"><button class="cta" id="tmEnter" style="flex:2">כניסה</button><button class="ghost" id="tmCancel" style="flex:1">ביטול</button></div>
+    </div>
+    <div id="tmActive" class="hidden">
+      <h2>🧪 מצב בדיקה פעיל</h2>
+      <p class="hint">כל תרגול שתעשו עכשיו יופיע בלוח המעקב בלשונית "הבדיקות שלי" בלבד.</p>
+      <button class="ghost" id="tmClear" style="margin-bottom:10px">🗑 מחיקת תוצאות הבדיקה מהלוח</button>
+      <div id="tmMsg" class="hint hidden"></div>
+      <div class="row" style="margin-top:10px"><button class="cta" id="tmExit" style="flex:2">יציאה ממצב בדיקה</button><button class="ghost" id="tmClose" style="flex:1">סגירה</button></div>
+    </div>
+  </div>
+</div>
+
 <script src="questions.js"></script>
 <script>
 // ---------- הגדרות ----------
@@ -232,16 +262,24 @@ let mode = 'learn', count = 10, level = 'auto';
 let selTopics = new Set(Object.keys(TOPICS));
 let S = null; // מצב התרגול הנוכחי
 
+// ---------- מצב בדיקה להורים ----------
+// הקוד עצמו לא שמור כאן, רק "טביעת אצבע" שלו (SHA-256), כדי שלא יהיה גלוי בקוד.
+const TEST_CODE_HASH = '0a4e3e70597a358b9447fa8a647aadf5b76dde95c8e4ab02e5f8cee6caa1cd28';
+let TEST = false;
+try{ TEST = localStorage.getItem('eitan_testmode')==='1'; }catch(e){}
+// במצב בדיקה כל השמירות בטלפון נעשות בשמות נפרדים, כדי לא לגעת בנתונים של איתן
+function K(name){ return (TEST?'eitan_test_':'eitan_')+name; }
+
 // ---------- שמירה בטלפון ----------
 function loadJSON(k, d){ try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } }
 function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
-function loadHist(){ return loadJSON('eitan_hist', []); }
-function saveHist(h){ saveJSON('eitan_hist', h.slice(0,15)); }
+function loadHist(){ return loadJSON(K('hist'), []); }
+function saveHist(h){ saveJSON(K('hist'), h.slice(0,15)); }
 // הרמה הנוכחית של איתן בכל נושא (למצב "מותאם")
-function loadLvl(){ return loadJSON('eitan_lvl', {}); }
+function loadLvl(){ return loadJSON(K('lvl'), {}); }
 // שאלות שהוצגו לאחרונה, כדי לא לחזור עליהן מהר מדי
-function loadSeen(){ return loadJSON('eitan_seen', []); }
-function markSeen(id){ const s=loadSeen().filter(x=>x!==id); s.push(id); saveJSON('eitan_seen', s.slice(-180)); }
+function loadSeen(){ return loadJSON(K('seen'), []); }
+function markSeen(id){ const s=loadSeen().filter(x=>x!==id); s.push(id); saveJSON(K('seen'), s.slice(-180)); }
 
 // ---------- עזרים ----------
 function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
@@ -320,7 +358,7 @@ function adapt(t, ok){
   if(ok){ st.ok++; st.bad=0; if(st.ok>=UP_AFTER && lv<3){ lv++; st.ok=0; } }
   else { st.bad++; st.ok=0; if(st.bad>=DOWN_AFTER && lv>1){ lv--; st.bad=0; } }
   S.lv[t]=lv;
-  const all=loadLvl(); all[t]=lv; saveJSON('eitan_lvl', all);
+  const all=loadLvl(); all[t]=lv; saveJSON(K('lvl'), all);
 }
 
 // ---------- התרגול ----------
@@ -392,7 +430,7 @@ function finish(timeUp){
   const answered=S.res.filter(r=>r.chosen>=0);
   const avg=answered.length? Math.round(answered.reduce((a,r)=>a+r.sec,0)/answered.length):0;
   const h=loadHist(); h.unshift({d:Date.now(), mode:S.mode, n, pct}); saveHist(h);
-  report({v:2, d:new Date().toISOString(), mode:S.mode, level, n, right, pct, avg, timeUp:!!timeUp,
+  report({v:2, test:TEST||undefined, d:new Date().toISOString(), mode:S.mode, level, n, right, pct, avg, timeUp:!!timeUp,
           qs:S.res.map(r=>[r.q.id, r.q.t, r.ok?1:0, r.chosen<0?-1:Math.round(r.sec), r.q.l])});
 
   show('results');
@@ -428,6 +466,45 @@ $('#home2').onclick=()=>{ renderHist(); show('home'); };
 $('#start').onclick=start;
 
 renderChips(); renderHist();
+
+// ---------- חלון מצב בדיקה ----------
+async function sha256(t){
+  const b=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function applyTest(){
+  $('#testBar').classList.toggle('hidden', !TEST);
+  $('#lockBtn').textContent = TEST ? '🧪' : '🔒';
+  renderHist();
+}
+function openTM(){
+  $('#tmLogin').classList.toggle('hidden', TEST); $('#tmActive').classList.toggle('hidden', !TEST);
+  $('#tmErr').classList.add('hidden'); $('#tmMsg').classList.add('hidden'); $('#tmCode').value='';
+  $('#testModal').classList.remove('hidden');
+  if(!TEST) setTimeout(()=>$('#tmCode').focus(), 50);
+}
+function closeTM(){ $('#testModal').classList.add('hidden'); }
+$('#lockBtn').onclick=openTM;
+$('#tmCancel').onclick=closeTM; $('#tmClose').onclick=closeTM;
+$('#testModal').addEventListener('click', e=>{ if(e.target.id==='testModal') closeTM(); });
+async function tryCode(){
+  let ok=false;
+  try{ ok = (await sha256($('#tmCode').value.trim()))===TEST_CODE_HASH; }catch(e){}
+  if(!ok){ $('#tmErr').classList.remove('hidden'); $('#tmCode').select(); return; }
+  TEST=true; try{ localStorage.setItem('eitan_testmode','1'); }catch(e){}
+  applyTest(); closeTM();
+}
+$('#tmEnter').onclick=tryCode;
+$('#tmCode').addEventListener('keydown', e=>{ if(e.key==='Enter') tryCode(); });
+$('#tmExit').onclick=()=>{ TEST=false; try{ localStorage.removeItem('eitan_testmode'); }catch(e){} applyTest(); closeTM(); };
+$('#tmClear').onclick=()=>{
+  // שולחים "סימן מחיקה": בלוח יוצגו רק בדיקות שנעשו אחריו
+  report({v:2, test:true, clear:true, d:new Date().toISOString(), qs:[]});
+  try{ localStorage.removeItem('eitan_test_hist'); localStorage.removeItem('eitan_test_lvl'); localStorage.removeItem('eitan_test_seen'); }catch(e){}
+  renderHist();
+  const m=$('#tmMsg'); m.textContent='✓ נשלח. תוצאות הבדיקה יימחקו מהלוח בעדכון הבא שלו.'; m.classList.remove('hidden');
+};
+applyTest();
 
 // ---------- שליחת התוצאות לאבא ----------
 // אם אין אינטרנט, התוצאה נשמרת בטלפון ונשלחת בפעם הבאה שיש חיבור
