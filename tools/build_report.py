@@ -25,8 +25,8 @@ TOPICS = {"ana": "אנלוגיות", "sen": "השלמת משפטים", "num": "�
           "log": "היגיון", "math": "בעיות בחשבון", "shp": "צורות ודפוסים"}
 MODES = {"learn": "לימוד", "free": "תרגול חופשי", "timed": "תרגול עם זמן"}
 LEVEL_NAMES = {"auto": "מותאם", "1": "קל", "2": "בינוני", "3": "קשה"}
-# תרגולים שנשלחו לפני מצב הבדיקה (בדיקות של אבא) נחשבים בדיקה ולא נספרים לאיתן
-TESTS_BEFORE = datetime(2026, 11, 29, 20, 40, tzinfo=timezone.utc)
+# כל מה שנשלח לפני רגע הניקוי (29/11/2026 22:36 שעון ישראל) נמחק מהלוח: לא נספר לאיתן ולא מוצג כבדיקה
+IGNORE_BEFORE = datetime(2026, 11, 29, 20, 36, tzinfo=timezone.utc)
 
 
 def load_questions(path):
@@ -56,7 +56,9 @@ def load_sessions(csv_path):
             except Exception:
                 continue
             rec["_when"] = when
-            if rec.get("test") or when < TESTS_BEFORE:
+            if when < IGNORE_BEFORE:
+                continue
+            if rec.get("test"):
                 tests.append(rec)
             else:
                 rows.append(rec)

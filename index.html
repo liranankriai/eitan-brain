@@ -270,6 +270,15 @@ try{ TEST = localStorage.getItem('eitan_testmode')==='1'; }catch(e){}
 // במצב בדיקה כל השמירות בטלפון נעשות בשמות נפרדים, כדי לא לגעת בנתונים של איתן
 function K(name){ return (TEST?'eitan_test_':'eitan_')+name; }
 
+// ניקוי חד-פעמי של כל מה שנשמר בטלפון לפני ההשקה (תרגולי בדיקה מהיום הראשון)
+try{
+  if(localStorage.getItem('eitan_reset')!=='2026-11-29'){
+    ['hist','lvl','seen'].forEach(n=>{ localStorage.removeItem('eitan_'+n); localStorage.removeItem('eitan_test_'+n); });
+    localStorage.removeItem('eitan_outbox');
+    localStorage.setItem('eitan_reset','2026-11-29');
+  }
+}catch(e){}
+
 // ---------- שמירה בטלפון ----------
 function loadJSON(k, d){ try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } }
 function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
