@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>המוח של איתן</title>
+<meta name="theme-color" content="#5b3df5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="המוח של איתן">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f2ff; --card:#ffffff; --ink:#1d1640; --muted:#6b6590; --line:#e6e2fb;
+    --brand:#5b3df5; --brand2:#9b5cff; --ok:#12b886; --bad:#fa5252; --warn:#f59f00;
+    --radius:20px; --shadow:0 8px 30px rgba(60,40,160,.10);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Rubik',system-ui,-apple-system,'Segoe UI',Arial,sans-serif}
+  body{min-height:100vh;min-height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+  button{font-family:inherit;cursor:pointer;border:none}
+  .wrap{max-width:540px;margin:0 auto;padding:0 16px 28px}
+  .hero{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;
+        padding:calc(26px + env(safe-area-inset-top)) 20px 64px;border-radius:0 0 32px 32px;text-align:center}
+  .hero h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.5px}
+  .hero p{margin:6px 0 0;opacity:.9;font-size:15px}
+  .lift{margin-top:-44px}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:14px}
+  .card h2{margin:0 0 12px;font-size:17px;font-weight:700}
+  .modes{display:grid;gap:10px}
+  .mode{display:flex;align-items:center;gap:14px;text-align:right;background:#faf9ff;border:2px solid var(--line);
+        border-radius:16px;padding:14px;font-size:16px;color:var(--ink);transition:.15s}
+  .mode .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex-shrink:0}
+  .mode b{display:block;font-size:17px}
+  .mode small{color:var(--muted);font-size:13px}
+  .mode.sel{border-color:var(--brand);background:#f1edff}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{padding:9px 13px;border-radius:999px;background:#f1effa;color:var(--ink);font-size:14px;border:2px solid transparent}
+  .chip.sel{background:#ece6ff;border-color:var(--brand);color:var(--brand);font-weight:700}
+  .row{display:flex;gap:8px}
+  .seg{flex:1;padding:11px 0;border-radius:12px;background:#f1effa;font-size:16px;font-weight:500;color:var(--ink);border:2px solid transparent}
+  .seg.sel{border-color:var(--brand);background:#ece6ff;color:var(--brand);font-weight:700}
+  .cta{width:100%;padding:17px;border-radius:16px;background:linear-gradient(135deg,var(--brand),var(--brand2));
+       color:#fff;font-size:19px;font-weight:700;box-shadow:0 10px 24px rgba(91,61,245,.35)}
+  .cta:active{transform:scale(.98)}
+  .ghost{width:100%;padding:14px;border-radius:14px;background:#fff;color:var(--brand);font-size:16px;font-weight:700;border:2px solid var(--line)}
+  .hint{color:var(--muted);font-size:13px;margin-top:8px}
+
+  /* quiz */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 0 10px}
+  .x{width:40px;height:40px;border-radius:12px;background:#fff;box-shadow:var(--shadow);font-size:18px;color:var(--muted)}
+  .prog{flex:1;height:10px;background:#e4dffb;border-radius:99px;overflow:hidden}
+  .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--brand2),var(--brand));border-radius:99px;transition:width .3s}
+  .timer{min-width:66px;text-align:center;font-weight:700;background:#fff;border-radius:12px;padding:9px 8px;box-shadow:var(--shadow);font-variant-numeric:tabular-nums}
+  .timer.low{color:var(--bad);animation:pulse 1s infinite}
+  @keyframes pulse{50%{transform:scale(1.07)}}
+  .tag{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;color:#fff}
+  .qnum{color:var(--muted);font-size:14px;margin-inline-start:8px}
+  .qtext{font-size:21px;font-weight:700;line-height:1.5;margin:14px 0 4px;white-space:pre-line}
+  .qtext.ltr{direction:ltr;text-align:center;font-size:26px;letter-spacing:1px}
+  .qtext.big{font-size:32px;letter-spacing:4px;text-align:center;direction:ltr;margin:22px 0 10px}
+  .tipbox{background:#fff8e6;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.5;color:#7a5200;margin-bottom:12px}
+  .opts{display:grid;gap:10px;margin-top:14px}
+  .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:right;background:#fff;border:2px solid var(--line);
+       border-radius:16px;padding:15px 14px;font-size:18px;color:var(--ink);transition:.15s;min-height:60px}
+  .opt .l{width:32px;height:32px;border-radius:10px;background:#f1effa;display:grid;place-items:center;font-weight:700;color:var(--brand);flex-shrink:0;font-size:15px}
+  .opt.big .v{font-size:26px;direction:ltr;letter-spacing:2px}
+  .opt:active{transform:scale(.985)}
+  .opt.picked{border-color:var(--brand);background:#f1edff}
+  .opt.right{border-color:var(--ok);background:#e6fcf5}
+  .opt.right .l{background:var(--ok);color:#fff}
+  .opt.wrong{border-color:var(--bad);background:#fff0f0}
+  .opt.wrong .l{background:var(--bad);color:#fff}
+  .opt:disabled{cursor:default}
+  .feedback{border-radius:16px;padding:14px;margin-top:14px;font-size:15px;line-height:1.6}
+  .feedback.ok{background:#e6fcf5;color:#0b6e50}
+  .feedback.no{background:#fff0f0;color:#a61e1e}
+  .feedback b{display:block;font-size:17px;margin-bottom:4px}
+  .next{margin-top:14px}
+
+  /* results */
+  .score{text-align:center;padding:8px 0 4px}
+  .ring{width:170px;height:170px;margin:0 auto;position:relative}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .n{position:absolute;inset:0;display:grid;place-items:center;font-size:40px;font-weight:800}
+  .ring .n small{display:block;font-size:14px;color:var(--muted);font-weight:500;text-align:center}
+  .msg{font-size:20px;font-weight:700;margin:10px 0 2px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .stat{background:#f7f5ff;border-radius:14px;padding:10px 6px;text-align:center}
+  .stat b{display:block;font-size:20px}
+  .stat span{font-size:12px;color:var(--muted)}
+  .tbar{margin:10px 0}
+  .tbar .h{display:flex;justify-content:space-between;font-size:14px;margin-bottom:5px}
+  .tbar .b{height:10px;background:#eeeaf9;border-radius:99px;overflow:hidden}
+  .tbar .b i{display:block;height:100%;border-radius:99px}
+  .qitem{border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+  .qitem.ok{border-color:#b2f2dc}
+  .qitem.no{border-color:#ffc9c9}
+  .qitem .top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+  .qitem .qq{font-weight:700;margin:6px 0;white-space:pre-line;line-height:1.5}
+  .qitem .qq.ltr{direction:ltr;text-align:right}
+  .qitem .qq.big{direction:ltr;text-align:right;font-size:20px;letter-spacing:2px}
+  .qitem .ans{font-size:14px;line-height:1.7}
+  .qitem .exp{background:#f7f5ff;border-radius:12px;padding:10px;margin-top:8px;font-size:14px;line-height:1.6}
+  .badge{font-weight:700;border-radius:8px;padding:2px 8px;font-size:12px}
+  .badge.ok{background:#e6fcf5;color:#0b8a63}
+  .badge.no{background:#fff0f0;color:#c92a2a}
+  .hist{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .hist:last-child{border:none}
+  .hist b{font-size:16px}
+  .hidden{display:none!important}
+  .pop{animation:pop .25s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<!-- מסך הבית -->
+<section id="home">
+  <div class="hero">
+    <h1>🧠 המוח של איתן</h1>
+    <p>תרגול לקראת מבחן המחוננים</p>
+  </div>
+  <div class="wrap lift">
+    <div class="card">
+      <h2>איך מתרגלים היום?</h2>
+      <div class="modes" id="modes">
+        <button class="mode sel" data-mode="learn"><span class="ic" style="background:#fff3d6">📖</span><span><b>לימוד</b><small>טיפ לכל נושא, והסבר מיד אחרי כל תשובה</small></span></button>
+        <button class="mode" data-mode="free"><span class="ic" style="background:#e3f9f0">🎯</span><span><b>תרגול חופשי</b><small>בלי שעון. הציון וההסברים בסוף</small></span></button>
+        <button class="mode" data-mode="timed"><span class="ic" style="background:#ffe8e8">⏱️</span><span><b>תרגול עם זמן</b><small>דקה לכל שאלה, כמו במבחן האמיתי</small></span></button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>נושאים</h2>
+      <div class="chips" id="chips"></div>
+      <div class="hint">אפשר לבחור כמה נושאים יחד</div>
+    </div>
+    <div class="card">
+      <h2>כמה שאלות?</h2>
+      <div class="row" id="counts">
+        <button class="seg" data-n="5">5</button>
+        <button class="seg sel" data-n="10">10</button>
+        <button class="seg" data-n="20">20</button>
+        <button class="seg" data-n="30">30</button>
+      </div>
+    </div>
+    <button class="cta" id="start">יאללה, מתחילים! 🚀</button>
+    <div class="card" id="histCard" style="margin-top:14px">
+      <h2>התרגולים האחרונים</h2>
+      <div id="hist"></div>
+    </div>
+  </div>
+</section>
+
+<!-- מסך השאלה -->
+<section id="quiz" class="hidden">
+  <div class="wrap">
+    <div class="topbar">
+      <button class="x" id="quit" aria-label="יציאה">✕</button>
+      <div class="prog"><i id="bar"></i></div>
+      <div class="timer hidden" id="timer">0:00</div>
+    </div>
+    <div class="card pop" id="qcard"></div>
+  </div>
+</section>
+
+<!-- מסך התוצאות -->
+<section id="results" class="hidden">
+  <div class="hero" style="padding-bottom:70px">
+    <h1 id="rTitle">סיימת!</h1>
+    <p id="rSub"></p>
+  </div>
+  <div class="wrap lift">
+    <div class="card score">
+      <div class="ring">
+        <svg width="170" height="170"><circle cx="85" cy="85" r="72" stroke="#eeeaf9" stroke-width="16" fill="none"/>
+          <circle id="arc" cx="85" cy="85" r="72" stroke="url(#g)" stroke-width="16" fill="none" stroke-linecap="round" stroke-dasharray="452.4" stroke-dashoffset="452.4" style="transition:stroke-dashoffset 1s ease"/>
+          <defs><linearGradient id="g"><stop offset="0" stop-color="#9b5cff"/><stop offset="1" stop-color="#5b3df5"/></linearGradient></defs></svg>
+        <div class="n"><div><span id="pct">0</span><small>ציון</small></div></div>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="stats">
+        <div class="stat"><b id="sRight">0</b><span>נכונות</span></div>
+        <div class="stat"><b id="sWrong">0</b><span>טעויות</span></div>
+        <div class="stat"><b id="sAvg">0</b><span>שניות לשאלה</span></div>
+      </div>
+    </div>
+    <div class="card"><h2>לפי נושא</h2><div id="byTopic"></div></div>
+    <div class="card"><h2>כל השאלות</h2><div id="qlist"></div></div>
+    <div class="row" style="gap:10px">
+      <button class="cta" id="again" style="flex:2">עוד תרגול 🔁</button>
+      <button class="ghost" id="home2" style="flex:1">לבית</button>
+    </div>
+  </div>
+</section>
+
+<script src="questions.js"></script>
+<script>
+// ---------- הגדרות ----------
+const SECONDS_PER_Q = 60;          // בתרגול עם זמן: דקה לכל שאלה
+const LETTERS = ['א','ב','ג','ד'];
+const $ = s => document.querySelector(s);
+
+let mode = 'learn', count = 10;
+let selTopics = new Set(Object.keys(TOPICS));
+let S = null; // מצב התרגול הנוכחי
+
+// ---------- שמירת היסטוריה בטלפון ----------
+function loadHist(){ try{ return JSON.parse(localStorage.getItem('eitan_hist')||'[]'); }catch(e){ return []; } }
+function saveHist(h){ try{ localStorage.setItem('eitan_hist', JSON.stringify(h.slice(0,15))); }catch(e){} }
+
+// ---------- עזרים ----------
+function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function fmt(sec){ sec=Math.max(0,Math.ceil(sec)); return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
+function show(id){ ['home','quiz','results'].forEach(x=>$('#'+x).classList.toggle('hidden',x!==id)); window.scrollTo(0,0); }
+
+// ---------- מסך הבית ----------
+function renderChips(){
+  $('#chips').innerHTML = Object.entries(TOPICS).map(([k,t]) =>
+    `<button class="chip ${selTopics.has(k)?'sel':''}" data-t="${k}">${t.icon} ${t.name}</button>`).join('');
+}
+$('#chips').addEventListener('click', e=>{
+  const b=e.target.closest('.chip'); if(!b) return;
+  const k=b.dataset.t;
+  if(selTopics.has(k)){ if(selTopics.size>1) selTopics.delete(k); } else selTopics.add(k);
+  renderChips();
+});
+$('#modes').addEventListener('click', e=>{
+  const b=e.target.closest('.mode'); if(!b) return;
+  mode=b.dataset.mode;
+  document.querySelectorAll('.mode').forEach(m=>m.classList.toggle('sel',m===b));
+});
+$('#counts').addEventListener('click', e=>{
+  const b=e.target.closest('.seg'); if(!b) return;
+  count=+b.dataset.n;
+  document.querySelectorAll('.seg').forEach(m=>m.classList.toggle('sel',m===b));
+});
+function renderHist(){
+  const h=loadHist();
+  $('#histCard').classList.toggle('hidden', !h.length);
+  const names={learn:'לימוד',free:'תרגול חופשי',timed:'תרגול עם זמן'};
+  $('#hist').innerHTML = h.slice(0,5).map(r=>`<div class="hist"><span>${names[r.mode]} · ${r.n} שאלות<br><small style="color:var(--muted)">${new Date(r.d).toLocaleDateString('he-IL')}</small></span><b style="color:${r.pct>=80?'var(--ok)':r.pct>=60?'var(--warn)':'var(--bad)'}">${r.pct}</b></div>`).join('');
+}
+
+// ---------- בחירת שאלות ----------
+// מערבבים שאלות מכל הנושאים שנבחרו, כך שהנושאים מתחלפים
+function pickQuestions(){
+  const pools = [...selTopics].map(k=>shuffle(QUESTIONS.filter(q=>q.t===k)));
+  const out=[]; let i=0;
+  while(out.length<count && pools.some(p=>p.length)){
+    const p=pools[i%pools.length]; if(p.length) out.push(p.pop()); i++;
+  }
+  // אם ביקשו יותר שאלות ממה שיש, ממלאים שוב מאותם נושאים
+  while(out.length<count){ const all=QUESTIONS.filter(q=>selTopics.has(q.t)); out.push(all[Math.floor(Math.random()*all.length)]); }
+  return shuffle(out).map(q=>{
+    const order=shuffle([0,1,2,3]);
+    return {...q, opts:order.map(i=>q.a[i]), correct:order.indexOf(0)};
+  });
+}
+
+// ---------- התרגול ----------
+function start(){
+  S={ mode, qs:pickQuestions(), i:0, res:[], qStart:0, deadline:0, tick:null, seenTopics:new Set(), done:false };
+  show('quiz');
+  if(mode==='timed'){
+    S.deadline=Date.now()+S.qs.length*SECONDS_PER_Q*1000;
+    $('#timer').classList.remove('hidden');
+    S.tick=setInterval(updateTimer,250); updateTimer();
+  } else $('#timer').classList.add('hidden');
+  renderQ();
+}
+function updateTimer(){
+  const left=(S.deadline-Date.now())/1000;
+  $('#timer').textContent='⏱ '+fmt(left);
+  $('#timer').classList.toggle('low', left<=30);
+  if(left<=0) finish(true);
+}
+function renderQ(){
+  const q=S.qs[S.i], t=TOPICS[q.t];
+  $('#bar').style.width=(S.i/S.qs.length*100)+'%';
+  let tip='';
+  if(S.mode==='learn' && !S.seenTopics.has(q.t)){ S.seenTopics.add(q.t); tip=`<div class="tipbox">💡 <b>טיפ ל${t.name}:</b> ${t.tip}</div>`; }
+  const c=$('#qcard'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+  c.innerHTML = `${tip}
+    <span class="tag" style="background:${t.color}">${t.icon} ${t.name}</span><span class="qnum">שאלה ${S.i+1} מתוך ${S.qs.length}</span>
+    <div class="qtext ${q.big?'big':''} ${q.t==='num'?'ltr':''}">${esc(q.q)}</div>
+    <div class="opts">${q.opts.map((o,k)=>`<button class="opt ${q.big?'big':''}" data-k="${k}"><span class="l">${LETTERS[k]}</span><span class="v">${esc(o)}</span></button>`).join('')}</div>
+    <div id="fb"></div>`;
+  S.qStart=Date.now();
+}
+$('#qcard').addEventListener('click', e=>{
+  const b=e.target.closest('.opt'); if(!b || b.disabled || !S || S.done) return;
+  answer(+b.dataset.k, b);
+});
+function answer(k, btn){
+  const q=S.qs[S.i], ok=k===q.correct;
+  S.res.push({q, chosen:k, ok, sec:(Date.now()-S.qStart)/1000});
+  const btns=[...document.querySelectorAll('.opt')]; btns.forEach(x=>x.disabled=true);
+  if(S.mode==='learn'){
+    btns[q.correct].classList.add('right'); if(!ok) btn.classList.add('wrong');
+    $('#fb').innerHTML=`<div class="feedback ${ok?'ok':'no'} pop"><b>${ok?'🎉 נכון מאוד!':'❌ לא נכון. התשובה הנכונה: '+esc(q.opts[q.correct])}</b>${esc(q.e)}</div>
+      <button class="cta next" id="nextBtn">${S.i+1<S.qs.length?'לשאלה הבאה ←':'לתוצאות 🏁'}</button>`;
+    $('#nextBtn').onclick=next;
+  } else {
+    btn.classList.add('picked');
+    setTimeout(next, 280);
+  }
+}
+function next(){ if(!S || S.done) return; S.i++; if(S.i>=S.qs.length) finish(false); else renderQ(); }
+$('#quit').onclick=()=>{ if(confirmQuit()){ stopTimer(); S=null; show('home'); } };
+function confirmQuit(){ return !S || S.res.length===0 || window.confirm('לצאת מהתרגול? ההתקדמות לא תישמר.'); }
+function stopTimer(){ if(S && S.tick){ clearInterval(S.tick); S.tick=null; } }
+
+// ---------- סיום ותוצאות ----------
+function finish(timeUp){
+  if(!S || S.done) return; S.done=true; stopTimer();
+  // שאלות שלא נענו בזמן נחשבות טעות
+  for(let j=S.res.length;j<S.qs.length;j++) S.res.push({q:S.qs[j], chosen:-1, ok:false, sec:0});
+  const n=S.res.length, right=S.res.filter(r=>r.ok).length, pct=Math.round(right/n*100);
+  const answered=S.res.filter(r=>r.chosen>=0);
+  const avg=answered.length? Math.round(answered.reduce((a,r)=>a+r.sec,0)/answered.length):0;
+  const h=loadHist(); h.unshift({d:Date.now(), mode:S.mode, n, pct}); saveHist(h);
+
+  show('results');
+  $('#rTitle').textContent = timeUp ? '⏰ הזמן נגמר!' : 'סיימת! 🎉';
+  $('#rSub').textContent = {learn:'תרגול לימוד',free:'תרגול חופשי',timed:'תרגול עם זמן'}[S.mode]+' · '+n+' שאלות';
+  $('#pct').textContent=pct;
+  setTimeout(()=>{ $('#arc').style.strokeDashoffset = 452.4*(1-pct/100); },60);
+  $('#msg').textContent = pct>=90?'מדהים! אתה תותח 🏆': pct>=75?'כל הכבוד, עבודה מצוינת! 💪': pct>=50?'יפה! עוד קצת תרגול ואתה שם 👍':'לא נורא, כל תרגול מקדם אותך 🌱';
+  $('#sRight').textContent=right; $('#sWrong').textContent=n-right; $('#sAvg').textContent=avg;
+
+  // לפי נושא
+  const by={};
+  S.res.forEach(r=>{ const k=r.q.t; by[k]=by[k]||{n:0,ok:0,sec:0}; by[k].n++; if(r.ok) by[k].ok++; by[k].sec+=r.sec; });
+  $('#byTopic').innerHTML = Object.entries(by).map(([k,v])=>{ const t=TOPICS[k], p=Math.round(v.ok/v.n*100);
+    return `<div class="tbar"><div class="h"><span>${t.icon} ${t.name}</span><span><b>${v.ok}/${v.n}</b> · ${Math.round(v.sec/v.n)} שנ׳ בממוצע</span></div><div class="b"><i style="width:${p}%;background:${t.color}"></i></div></div>`; }).join('');
+
+  // כל השאלות: הטעויות קודם
+  const list=S.res.map((r,idx)=>({...r,idx})).sort((a,b)=>a.ok-b.ok || a.idx-b.idx);
+  $('#qlist').innerHTML = list.map(r=>{ const q=r.q, t=TOPICS[q.t];
+    const yours = r.chosen<0 ? '<i>לא נענתה</i>' : esc(q.opts[r.chosen]);
+    return `<div class="qitem ${r.ok?'ok':'no'}">
+      <div class="top"><span>${t.icon} ${t.name} · שאלה ${r.idx+1}</span><span>${r.chosen<0?'':Math.round(r.sec)+' שנ׳ '}<span class="badge ${r.ok?'ok':'no'}">${r.ok?'✓ נכון':'✗ טעות'}</span></span></div>
+      <div class="qq ${q.big?'big':''} ${q.t==='num'?'ltr':''}">${esc(q.q)}</div>
+      ${r.ok ? `<div class="ans">התשובה שלך: <b>${yours}</b></div>` :
+       `<div class="ans">התשובה שלך: <b style="color:var(--bad)">${yours}</b><br>התשובה הנכונה: <b style="color:var(--ok)">${esc(q.opts[q.correct])}</b></div>
+        <div class="exp">💡 ${esc(q.e)}</div>`}
+    </div>`; }).join('');
+}
+$('#again').onclick=start;
+$('#home2').onclick=()=>{ renderHist(); show('home'); };
+$('#start').onclick=start;
+
+renderChips(); renderHist();
+
+// ---------- התקנה כאפליקציה (עובד גם בלי אינטרנט) ----------
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
