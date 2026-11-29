@@ -1,6 +1,6 @@
 // שומר את קבצי האפליקציה בטלפון כדי שתעבוד גם בלי אינטרנט.
 // כשמעדכנים שאלות, מעלים את מספר הגרסה כאן.
-const CACHE = 'eitan-v2';
+const CACHE = 'eitan-v3';
 const FILES = ['./', 'index.html', 'questions.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {

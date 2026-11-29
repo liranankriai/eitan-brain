@@ -64,7 +64,7 @@
   .qnum{color:var(--muted);font-size:14px;margin-inline-start:8px}
   .qtext{font-size:21px;font-weight:700;line-height:1.5;margin:14px 0 4px;white-space:pre-line}
   .qtext.ltr{direction:ltr;text-align:center;font-size:26px;letter-spacing:1px}
-  .qtext.big{font-size:32px;letter-spacing:4px;text-align:center;direction:ltr;margin:22px 0 10px}
+  .qtext.big{font-size:32px;letter-spacing:2px;white-space:nowrap;overflow-x:auto;text-align:center;direction:ltr;margin:22px 0 10px}
   .tipbox{background:#fff8e6;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.5;color:#7a5200;margin-bottom:12px}
   .opts{display:grid;gap:10px;margin-top:14px}
   .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:right;background:#fff;border:2px solid var(--line);
@@ -114,6 +114,11 @@
   .hist{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
   .hist:last-child{border:none}
   .hist b{font-size:16px}
+  .wrap2{flex-wrap:wrap}
+  .wrap2 .seg{flex:1 1 22%;min-width:70px}
+  .lvl{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;margin-inline-start:6px;vertical-align:middle}
+  .lvl1{background:#e6fcf5;color:#0b8a63} .lvl2{background:#fff4e0;color:#b25e00} .lvl3{background:#ffe8ec;color:#c2255c}
+  .lvlnow{font-size:12px;color:var(--muted);margin-top:6px}
   .hidden{display:none!important}
   .pop{animation:pop .25s ease}
   @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -149,6 +154,16 @@
         <button class="seg" data-n="20">20</button>
         <button class="seg" data-n="30">30</button>
       </div>
+    </div>
+    <div class="card">
+      <h2>רמת קושי</h2>
+      <div class="row wrap2" id="levels">
+        <button class="seg sel" data-l="auto">🎯 מותאם</button>
+        <button class="seg" data-l="1">קל</button>
+        <button class="seg" data-l="2">בינוני</button>
+        <button class="seg" data-l="3">קשה</button>
+      </div>
+      <div class="hint" id="lvlHint">במצב "מותאם", כל נושא ממשיך מהרמה שאיתן הגיע אליה. אחרי 2 תשובות נכונות ברצף הרמה עולה, ואחרי 2 טעויות ברצף היא יורדת.</div>
     </div>
     <button class="cta" id="start">יאללה, מתחילים! 🚀</button>
     <div class="card" id="histCard" style="margin-top:14px">
@@ -204,6 +219,8 @@
 <script>
 // ---------- הגדרות ----------
 const SECONDS_PER_Q = 60;          // בתרגול עם זמן: דקה לכל שאלה
+const UP_AFTER = 2;                // במצב מותאם: עולים רמה אחרי 2 תשובות נכונות ברצף
+const DOWN_AFTER = 2;              // ויורדים רמה אחרי 2 טעויות ברצף
 // לאן נשלחות התוצאות (טופס גוגל של אבא). כל תרגול שמסתיים נשלח לשם.
 const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeZJ4QEAn6HA_GhwJH3Mbo10xepFPzKYmP-E_9W8DOa163Hxg/formResponse';
 const FORM_FIELD = 'entry.754994478';
@@ -211,19 +228,29 @@ QUESTIONS.forEach((q,i)=>q.id=i); // מספר קבוע לכל שאלה, לצור
 const LETTERS = ['א','ב','ג','ד'];
 const $ = s => document.querySelector(s);
 
-let mode = 'learn', count = 10;
+let mode = 'learn', count = 10, level = 'auto';
 let selTopics = new Set(Object.keys(TOPICS));
 let S = null; // מצב התרגול הנוכחי
 
-// ---------- שמירת היסטוריה בטלפון ----------
-function loadHist(){ try{ return JSON.parse(localStorage.getItem('eitan_hist')||'[]'); }catch(e){ return []; } }
-function saveHist(h){ try{ localStorage.setItem('eitan_hist', JSON.stringify(h.slice(0,15))); }catch(e){} }
+// ---------- שמירה בטלפון ----------
+function loadJSON(k, d){ try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } }
+function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function loadHist(){ return loadJSON('eitan_hist', []); }
+function saveHist(h){ saveJSON('eitan_hist', h.slice(0,15)); }
+// הרמה הנוכחית של איתן בכל נושא (למצב "מותאם")
+function loadLvl(){ return loadJSON('eitan_lvl', {}); }
+// שאלות שהוצגו לאחרונה, כדי לא לחזור עליהן מהר מדי
+function loadSeen(){ return loadJSON('eitan_seen', []); }
+function markSeen(id){ const s=loadSeen().filter(x=>x!==id); s.push(id); saveJSON('eitan_seen', s.slice(-180)); }
 
 // ---------- עזרים ----------
 function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function fmt(sec){ sec=Math.max(0,Math.ceil(sec)); return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
 function show(id){ ['home','quiz','results'].forEach(x=>$('#'+x).classList.toggle('hidden',x!==id)); window.scrollTo(0,0); }
+// גודל הכתב בשאלות צורות: סדרה ארוכה מקבלת כתב קטן יותר כדי שתישאר בשורה אחת
+function bigSize(txt){ return Math.max(15, Math.min(32, Math.floor(560/[...txt].length))); }
+function lvlBadge(l){ return `<span class="lvl lvl${l}">${LEVELS[l]}</span>`; }
 
 // ---------- מסך הבית ----------
 function renderChips(){
@@ -239,12 +266,18 @@ $('#chips').addEventListener('click', e=>{
 $('#modes').addEventListener('click', e=>{
   const b=e.target.closest('.mode'); if(!b) return;
   mode=b.dataset.mode;
-  document.querySelectorAll('.mode').forEach(m=>m.classList.toggle('sel',m===b));
+  document.querySelectorAll('#modes .mode').forEach(m=>m.classList.toggle('sel',m===b));
 });
 $('#counts').addEventListener('click', e=>{
   const b=e.target.closest('.seg'); if(!b) return;
   count=+b.dataset.n;
-  document.querySelectorAll('.seg').forEach(m=>m.classList.toggle('sel',m===b));
+  document.querySelectorAll('#counts .seg').forEach(m=>m.classList.toggle('sel',m===b));
+});
+$('#levels').addEventListener('click', e=>{
+  const b=e.target.closest('.seg'); if(!b) return;
+  level=b.dataset.l;
+  document.querySelectorAll('#levels .seg').forEach(m=>m.classList.toggle('sel',m===b));
+  $('#lvlHint').classList.toggle('hidden', level!=='auto');
 });
 function renderHist(){
   const h=loadHist();
@@ -254,27 +287,49 @@ function renderHist(){
 }
 
 // ---------- בחירת שאלות ----------
-// מערבבים שאלות מכל הנושאים שנבחרו, כך שהנושאים מתחלפים
-function pickQuestions(){
-  const pools = [...selTopics].map(k=>shuffle(QUESTIONS.filter(q=>q.t===k)));
-  const out=[]; let i=0;
-  while(out.length<count && pools.some(p=>p.length)){
-    const p=pools[i%pools.length]; if(p.length) out.push(p.pop()); i++;
+// סדר הנושאים בתרגול: הנושאים שנבחרו מתחלפים, ואז מערבבים
+function planTopics(){
+  const tops=shuffle([...selTopics]); const out=[];
+  for(let i=0;i<count;i++) out.push(tops[i%tops.length]);
+  return shuffle(out);
+}
+// הרמה שבה תוצג השאלה הבאה בנושא הזה
+function levelFor(t){ return level==='auto' ? (S.lv[t]||1) : +level; }
+// בוחרים שאלה מהנושא והרמה, ומעדיפים שאלות שלא הוצגו לאחרונה
+function makeQ(t){
+  const want=levelFor(t), seen=new Set(loadSeen());
+  const order=[want, want-1, want+1, want-2, want+2].filter(l=>l>=1&&l<=3);
+  let q=null;
+  for(const pass of [0,1,2]){
+    for(const l of order){
+      const pool=QUESTIONS.filter(x=>x.t===t && x.l===l && !S.used.has(x.id) && (pass>0 || !seen.has(x.id)));
+      if(pool.length){ q=pool[Math.floor(Math.random()*pool.length)]; break; }
+    }
+    if(q) break;
+    if(pass===1) S.used.clear(); // נגמרו כל השאלות בנושא: מתחילים סבב חדש
   }
-  // אם ביקשו יותר שאלות ממה שיש, ממלאים שוב מאותם נושאים
-  while(out.length<count){ const all=QUESTIONS.filter(q=>selTopics.has(q.t)); out.push(all[Math.floor(Math.random()*all.length)]); }
-  return shuffle(out).map(q=>{
-    const order=shuffle([0,1,2,3]);
-    return {...q, opts:order.map(i=>q.a[i]), correct:order.indexOf(0)};
-  });
+  S.used.add(q.id);
+  const ord=shuffle([0,1,2,3]);
+  return {...q, opts:ord.map(i=>q.a[i]), correct:ord.indexOf(0)};
+}
+// במצב מותאם: עדכון הרמה לפי התשובה
+function adapt(t, ok){
+  if(level!=='auto') return;
+  const st=S.st[t]=S.st[t]||{ok:0,bad:0};
+  let lv=S.lv[t]||1;
+  if(ok){ st.ok++; st.bad=0; if(st.ok>=UP_AFTER && lv<3){ lv++; st.ok=0; } }
+  else { st.bad++; st.ok=0; if(st.bad>=DOWN_AFTER && lv>1){ lv--; st.bad=0; } }
+  S.lv[t]=lv;
+  const all=loadLvl(); all[t]=lv; saveJSON('eitan_lvl', all);
 }
 
 // ---------- התרגול ----------
 function start(){
-  S={ mode, qs:pickQuestions(), i:0, res:[], qStart:0, deadline:0, tick:null, seenTopics:new Set(), done:false };
+  S={ mode, count, plan:planTopics(), qs:[], i:0, res:[], qStart:0, deadline:0, tick:null,
+      seenTopics:new Set(), done:false, used:new Set(), lv:loadLvl(), st:{} };
   show('quiz');
   if(mode==='timed'){
-    S.deadline=Date.now()+S.qs.length*SECONDS_PER_Q*1000;
+    S.deadline=Date.now()+S.count*SECONDS_PER_Q*1000;
     $('#timer').classList.remove('hidden');
     S.tick=setInterval(updateTimer,250); updateTimer();
   } else $('#timer').classList.add('hidden');
@@ -287,16 +342,21 @@ function updateTimer(){
   if(left<=0) finish(true);
 }
 function renderQ(){
+  if(!S.qs[S.i]) S.qs[S.i]=makeQ(S.plan[S.i]);
   const q=S.qs[S.i], t=TOPICS[q.t];
-  $('#bar').style.width=(S.i/S.qs.length*100)+'%';
+  markSeen(q.id);
+  $('#bar').style.width=(S.i/S.count*100)+'%';
   let tip='';
   if(S.mode==='learn' && !S.seenTopics.has(q.t)){ S.seenTopics.add(q.t); tip=`<div class="tipbox">💡 <b>טיפ ל${t.name}:</b> ${t.tip}</div>`; }
   const c=$('#qcard'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
   c.innerHTML = `${tip}
-    <span class="tag" style="background:${t.color}">${t.icon} ${t.name}</span><span class="qnum">שאלה ${S.i+1} מתוך ${S.qs.length}</span>
-    <div class="qtext ${q.big?'big':''} ${q.t==='num'?'ltr':''}">${esc(q.q)}</div>
+    <span class="tag" style="background:${t.color}">${t.icon} ${t.name}</span>${lvlBadge(q.l)}<span class="qnum">שאלה ${S.i+1} מתוך ${S.count}</span>
+    <div class="qtext ${q.big?'big':''} ${q.t==='num'?'ltr':''}"${q.big?` style="font-size:${bigSize(q.q)}px"`:''}>${esc(q.q)}</div>
     <div class="opts">${q.opts.map((o,k)=>`<button class="opt ${q.big?'big':''}" data-k="${k}"><span class="l">${LETTERS[k]}</span><span class="v">${esc(o)}</span></button>`).join('')}</div>
     <div id="fb"></div>`;
+  // סדרת צורות ארוכה: מקטינים את הכתב עד שהיא נכנסת בשורה אחת
+  const qt=c.querySelector('.qtext.big');
+  if(qt){ let fs=parseInt(qt.style.fontSize)||32; while(qt.scrollWidth>qt.clientWidth+1 && fs>13){ fs--; qt.style.fontSize=fs+'px'; qt.style.letterSpacing='1px'; } }
   S.qStart=Date.now();
 }
 $('#qcard').addEventListener('click', e=>{
@@ -306,18 +366,19 @@ $('#qcard').addEventListener('click', e=>{
 function answer(k, btn){
   const q=S.qs[S.i], ok=k===q.correct;
   S.res.push({q, chosen:k, ok, sec:(Date.now()-S.qStart)/1000});
+  adapt(q.t, ok);
   const btns=[...document.querySelectorAll('.opt')]; btns.forEach(x=>x.disabled=true);
   if(S.mode==='learn'){
     btns[q.correct].classList.add('right'); if(!ok) btn.classList.add('wrong');
     $('#fb').innerHTML=`<div class="feedback ${ok?'ok':'no'} pop"><b>${ok?'🎉 נכון מאוד!':'❌ לא נכון. התשובה הנכונה: '+esc(q.opts[q.correct])}</b>${esc(q.e)}</div>
-      <button class="cta next" id="nextBtn">${S.i+1<S.qs.length?'לשאלה הבאה ←':'לתוצאות 🏁'}</button>`;
+      <button class="cta next" id="nextBtn">${S.i+1<S.count?'לשאלה הבאה ←':'לתוצאות 🏁'}</button>`;
     $('#nextBtn').onclick=next;
   } else {
     btn.classList.add('picked');
     setTimeout(next, 280);
   }
 }
-function next(){ if(!S || S.done) return; S.i++; if(S.i>=S.qs.length) finish(false); else renderQ(); }
+function next(){ if(!S || S.done) return; S.i++; if(S.i>=S.count) finish(false); else renderQ(); }
 $('#quit').onclick=()=>{ if(confirmQuit()){ stopTimer(); S=null; show('home'); } };
 function confirmQuit(){ return !S || S.res.length===0 || window.confirm('לצאת מהתרגול? ההתקדמות לא תישמר.'); }
 function stopTimer(){ if(S && S.tick){ clearInterval(S.tick); S.tick=null; } }
@@ -325,35 +386,37 @@ function stopTimer(){ if(S && S.tick){ clearInterval(S.tick); S.tick=null; } }
 // ---------- סיום ותוצאות ----------
 function finish(timeUp){
   if(!S || S.done) return; S.done=true; stopTimer();
-  // שאלות שלא נענו בזמן נחשבות טעות
-  for(let j=S.res.length;j<S.qs.length;j++) S.res.push({q:S.qs[j], chosen:-1, ok:false, sec:0});
+  // שאלות שלא נענו בזמן נחשבות טעות (ומוצגות עם התשובה הנכונה)
+  for(let j=S.res.length;j<S.count;j++){ if(!S.qs[j]) S.qs[j]=makeQ(S.plan[j]); S.res.push({q:S.qs[j], chosen:-1, ok:false, sec:0}); }
   const n=S.res.length, right=S.res.filter(r=>r.ok).length, pct=Math.round(right/n*100);
   const answered=S.res.filter(r=>r.chosen>=0);
   const avg=answered.length? Math.round(answered.reduce((a,r)=>a+r.sec,0)/answered.length):0;
   const h=loadHist(); h.unshift({d:Date.now(), mode:S.mode, n, pct}); saveHist(h);
-  report({v:1, d:new Date().toISOString(), mode:S.mode, n, right, pct, avg, timeUp:!!timeUp,
-          qs:S.res.map(r=>[r.q.id, r.q.t, r.ok?1:0, r.chosen<0?-1:Math.round(r.sec)])});
+  report({v:2, d:new Date().toISOString(), mode:S.mode, level, n, right, pct, avg, timeUp:!!timeUp,
+          qs:S.res.map(r=>[r.q.id, r.q.t, r.ok?1:0, r.chosen<0?-1:Math.round(r.sec), r.q.l])});
 
   show('results');
   $('#rTitle').textContent = timeUp ? '⏰ הזמן נגמר!' : 'סיימת! 🎉';
-  $('#rSub').textContent = {learn:'תרגול לימוד',free:'תרגול חופשי',timed:'תרגול עם זמן'}[S.mode]+' · '+n+' שאלות';
+  $('#rSub').textContent = {learn:'תרגול לימוד',free:'תרגול חופשי',timed:'תרגול עם זמן'}[S.mode]+' · '+n+' שאלות'
+    + (level==='auto' ? ' · רמה מותאמת' : ' · רמה '+LEVELS[+level]);
   $('#pct').textContent=pct;
   setTimeout(()=>{ $('#arc').style.strokeDashoffset = 452.4*(1-pct/100); },60);
   $('#msg').textContent = pct>=90?'מדהים! אתה תותח 🏆': pct>=75?'כל הכבוד, עבודה מצוינת! 💪': pct>=50?'יפה! עוד קצת תרגול ואתה שם 👍':'לא נורא, כל תרגול מקדם אותך 🌱';
   $('#sRight').textContent=right; $('#sWrong').textContent=n-right; $('#sAvg').textContent=avg;
 
-  // לפי נושא
+  // לפי נושא (ובמצב מותאם: באיזו רמה הוא עכשיו)
   const by={};
   S.res.forEach(r=>{ const k=r.q.t; by[k]=by[k]||{n:0,ok:0,sec:0}; by[k].n++; if(r.ok) by[k].ok++; by[k].sec+=r.sec; });
   $('#byTopic').innerHTML = Object.entries(by).map(([k,v])=>{ const t=TOPICS[k], p=Math.round(v.ok/v.n*100);
-    return `<div class="tbar"><div class="h"><span>${t.icon} ${t.name}</span><span><b>${v.ok}/${v.n}</b> · ${Math.round(v.sec/v.n)} שנ׳ בממוצע</span></div><div class="b"><i style="width:${p}%;background:${t.color}"></i></div></div>`; }).join('');
+    const now = level==='auto' ? `<div class="lvlnow">הרמה שלך עכשיו בנושא הזה: ${lvlBadge(S.lv[k]||1)}</div>` : '';
+    return `<div class="tbar"><div class="h"><span>${t.icon} ${t.name}</span><span><b>${v.ok}/${v.n}</b> · ${Math.round(v.sec/v.n)} שנ׳ בממוצע</span></div><div class="b"><i style="width:${p}%;background:${t.color}"></i></div>${now}</div>`; }).join('');
 
   // כל השאלות: הטעויות קודם
   const list=S.res.map((r,idx)=>({...r,idx})).sort((a,b)=>a.ok-b.ok || a.idx-b.idx);
   $('#qlist').innerHTML = list.map(r=>{ const q=r.q, t=TOPICS[q.t];
     const yours = r.chosen<0 ? '<i>לא נענתה</i>' : esc(q.opts[r.chosen]);
     return `<div class="qitem ${r.ok?'ok':'no'}">
-      <div class="top"><span>${t.icon} ${t.name} · שאלה ${r.idx+1}</span><span>${r.chosen<0?'':Math.round(r.sec)+' שנ׳ '}<span class="badge ${r.ok?'ok':'no'}">${r.ok?'✓ נכון':'✗ טעות'}</span></span></div>
+      <div class="top"><span>${t.icon} ${t.name} · שאלה ${r.idx+1} ${lvlBadge(q.l)}</span><span>${r.chosen<0?'':Math.round(r.sec)+' שנ׳ '}<span class="badge ${r.ok?'ok':'no'}">${r.ok?'✓ נכון':'✗ טעות'}</span></span></div>
       <div class="qq ${q.big?'big':''} ${q.t==='num'?'ltr':''}">${esc(q.q)}</div>
       ${r.ok ? `<div class="ans">התשובה שלך: <b>${yours}</b></div>` :
        `<div class="ans">התשובה שלך: <b style="color:var(--bad)">${yours}</b><br>התשובה הנכונה: <b style="color:var(--ok)">${esc(q.opts[q.correct])}</b></div>
