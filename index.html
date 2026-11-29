@@ -204,6 +204,10 @@
 <script>
 // ---------- הגדרות ----------
 const SECONDS_PER_Q = 60;          // בתרגול עם זמן: דקה לכל שאלה
+// לאן נשלחות התוצאות (טופס גוגל של אבא). כל תרגול שמסתיים נשלח לשם.
+const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeZJ4QEAn6HA_GhwJH3Mbo10xepFPzKYmP-E_9W8DOa163Hxg/formResponse';
+const FORM_FIELD = 'entry.754994478';
+QUESTIONS.forEach((q,i)=>q.id=i); // מספר קבוע לכל שאלה, לצורך מעקב
 const LETTERS = ['א','ב','ג','ד'];
 const $ = s => document.querySelector(s);
 
@@ -327,6 +331,8 @@ function finish(timeUp){
   const answered=S.res.filter(r=>r.chosen>=0);
   const avg=answered.length? Math.round(answered.reduce((a,r)=>a+r.sec,0)/answered.length):0;
   const h=loadHist(); h.unshift({d:Date.now(), mode:S.mode, n, pct}); saveHist(h);
+  report({v:1, d:new Date().toISOString(), mode:S.mode, n, right, pct, avg, timeUp:!!timeUp,
+          qs:S.res.map(r=>[r.q.id, r.q.t, r.ok?1:0, r.chosen<0?-1:Math.round(r.sec)])});
 
   show('results');
   $('#rTitle').textContent = timeUp ? '⏰ הזמן נגמר!' : 'סיימת! 🎉';
@@ -359,6 +365,27 @@ $('#home2').onclick=()=>{ renderHist(); show('home'); };
 $('#start').onclick=start;
 
 renderChips(); renderHist();
+
+// ---------- שליחת התוצאות לאבא ----------
+// אם אין אינטרנט, התוצאה נשמרת בטלפון ונשלחת בפעם הבאה שיש חיבור
+function loadOut(){ try{ return JSON.parse(localStorage.getItem('eitan_outbox')||'[]'); }catch(e){ return []; } }
+function saveOut(o){ try{ localStorage.setItem('eitan_outbox', JSON.stringify(o.slice(-50))); }catch(e){} }
+function report(rec){ const o=loadOut(); o.push(rec); saveOut(o); flush(); }
+let flushing=false;
+async function flush(){
+  if(flushing) return; flushing=true;
+  try{
+    let o=loadOut();
+    while(o.length){
+      const body=new URLSearchParams(); body.append(FORM_FIELD, JSON.stringify(o[0]));
+      await fetch(FORM_URL,{method:'POST',mode:'no-cors',body});
+      o.shift(); saveOut(o);
+    }
+  }catch(e){ /* אין חיבור, ננסה שוב אחר כך */ }
+  flushing=false;
+}
+window.addEventListener('online', flush);
+flush();
 
 // ---------- התקנה כאפליקציה (עובד גם בלי אינטרנט) ----------
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
