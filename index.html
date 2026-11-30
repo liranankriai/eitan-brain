@@ -288,7 +288,7 @@ function saveHist(h){ saveJSON(K('hist'), h.slice(0,15)); }
 function loadLvl(){ return loadJSON(K('lvl'), {}); }
 // שאלות שהוצגו לאחרונה, כדי לא לחזור עליהן מהר מדי
 function loadSeen(){ return loadJSON(K('seen'), []); }
-function markSeen(id){ const s=loadSeen().filter(x=>x!==id); s.push(id); saveJSON(K('seen'), s.slice(-180)); }
+function markSeen(id){ const s=loadSeen().filter(x=>x!==id); s.push(id); saveJSON(K('seen'), s.slice(-600)); }
 
 // ---------- עזרים ----------
 function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
